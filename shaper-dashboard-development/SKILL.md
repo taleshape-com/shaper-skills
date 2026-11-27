@@ -446,11 +446,11 @@ Shaper dashboards use variables to dynamically filter data. All variables are ac
 
 - **`DATEPICKER`**: Single date selector. Returns `DATE`.
 - **`DATEPICKER_FROM` & `DATEPICKER_TO`**: Date range selector. Returns two `DATE` variables.
-- **`DROPDOWN`**: Single-select drop-down menu. Returns `VARCHAR`. Use `UNION ALL` to define custom default values.
+- **`DROPDOWN`**: Single-select drop-down menu. Returns `VARCHAR`. Defaults to the first row, or you can pre-select an existing option with `SET VARIABLE varname = 'val';` before the query, or prepend an extra option with `UNION ALL`.
 - **`DROPDOWN` with distinct value vs label**: Map distinct labels to dropdown values using the `::LABEL` type.
-- **`DROPDOWN_MULTI`**: Multi-select dropdown. Returns a list/array of `VARCHAR` elements. Use `IN` to query.
+- **`DROPDOWN_MULTI`**: Multi-select dropdown. Returns a list/array of `VARCHAR` elements. Use `IN` to query. Defaults to all options selected; use `SET VARIABLE varname = ['a', 'b'];` before the query to pre-select specific options, or `SET VARIABLE varname = [];` to select nothing by default.
   - Optional **`HINT`**: Displays additional text alongside options (e.g. item count).
-- **`INPUT`**: Text input field. Returns `VARCHAR` (or `NULL` if empty).
+- **`INPUT`**: Text input field. Returns `VARCHAR` (empty string `''` if empty). Use `SET VARIABLE varname = 'initial';` before the query to set a default value.
 
 ##### Examples:
 
@@ -471,7 +471,11 @@ SELECT today()::DATEPICKER AS select_date;
 SELECT (today() - 7)::DATEPICKER_FROM AS "from", today()::DATEPICKER_TO AS "to";
 -- Usage: WHERE date BETWEEN getvariable('from') AND getvariable('to')
 
--- 5. Dropdown with Custom Default Value
+-- 5. Dropdown with Custom Default Value (via SET VARIABLE or UNION ALL)
+SET VARIABLE selected_cat = 'Electronics';
+SELECT category::DROPDOWN AS selected_cat FROM items GROUP BY category ORDER BY category;
+
+-- Or prepend an "All Categories" option with UNION ALL:
 SELECT 'All Categories'::DROPDOWN AS selected_cat
 UNION ALL
 (SELECT category FROM items GROUP BY category ORDER BY category);
@@ -483,11 +487,14 @@ SELECT
   strftime(range, '%B')::LABEL
 FROM range(DATE '2024-01-01', DATE '2025-01-01', INTERVAL 1 MONTH);
 
--- 7. Multi-select Dropdown with Hint
+-- 7. Multi-select Dropdown with Hint (and optional SET VARIABLE default)
+-- Optional: SET VARIABLE selected_cats = []; -- nothing selected by default
+-- Optional: SET VARIABLE selected_cats = ['Electronics', 'Books']; -- subset selected by default
 SELECT category::DROPDOWN_MULTI AS selected_cats, count(*)::HINT FROM items GROUP BY category;
 -- Usage: WHERE category IN getvariable('selected_cats')
 
--- 8. Text Input Filter
+-- 8. Text Input Filter (with optional SET VARIABLE default)
+-- Optional: SET VARIABLE search_term = 'initial text';
 SELECT 'Search items...'::INPUT AS search_term;
 -- Usage: WHERE name LIKE '%' || getvariable('search_term') || '%'
 
@@ -624,7 +631,7 @@ These DuckDB statements do not render UI cards but help organize code or explore
 - **`SHOW TABLES` / `SHOW ALL TABLES`**: Lists available tables.
 - **`CREATE TEMPORARY TABLE <name> AS (<query>)`**: Caches intermediate results in memory for speed and reuse.
 - **`CREATE TEMPORARY VIEW <name> AS (<query>)`**: Creates reusable logic without caching in memory.
-- **`SET VARIABLE <name> = (<query>)`**: Assigns a variable value for subsequent queries.
+- **`SET VARIABLE <name> = <expr>`**: Assigns a variable value for subsequent queries, or sets the default value for a subsequent `DROPDOWN`, `DROPDOWN_MULTI` (e.g. `[]` or `['a', 'b']`), or `INPUT` filter.
 
 ##### Examples:
 ```sql
