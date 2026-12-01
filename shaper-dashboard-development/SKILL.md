@@ -441,6 +441,7 @@ Shaper dashboards use variables to dynamically filter data. All variables are ac
    - **Single String Variable**: When the variable contains a single string value (e.g. `'org_123'`), use standard equality: `WHERE organization_id = getvariable('organization_id')`.
    - **List of Strings Variable**: When the variable contains a list of strings (e.g. `['tenant_a', 'tenant_b']`), use a SQL `IN` check: `WHERE tenant_id IN getvariable('allowed_tenants')`.
 2. **Interactive UI Filters**: Components rendered on the dashboard layout (such as `DATEPICKER`, `DROPDOWN`, or `INPUT`) expose variables that end users can manipulate interactively.
+3. **Built-in Variables**: `_shaper_render_mode` is automatically provided by Shaper as a read-only variable (`'interactive'` when viewed on screen; `'pdf'`, `'png'`, `'csv'`, `'json'`, or `'xlsx'` during exports).
 
 #### UI Filter Types
 
@@ -551,6 +552,7 @@ SELECT 'Download PDF Summary'::DOWNLOAD_PDF, 'd7b1b36b-74b8-4c9f-863a-23efbe9ff5
   - **Interaction preservation**: Clicks on interactive controls inside the card (such as fullscreen expand or chart/table CSV/PNG download buttons) do not trigger card navigation.
   - **Fullscreen safety**: Automatically disables card navigation while expanded in fullscreen mode so users can inspect card data without accidental redirection.
 - **`CLASS`**: Adds one or more custom CSS classes (comma-separated) to a section or a card. Can be selected in the same query alongside a `::SECTION` or `::LABEL`, or specified standalone as `SELECT 'my-class'::CLASS;` preceding a card or section.
+- **`CSS`**: Injects dashboard-scoped CSS rules (e.g., theme overrides or custom date formats).
 - **`PLACEHOLDER`**: Injects blank spaces in the grid layout to align cards vertically.
 - **`HEADER_IMAGE`**: Sets dashboard logo (URL or base64 URL) displayed on screens and every page of PDFs.
 - **`FOOTER_LINK`**: Displays a footer link on screens and PDFs (URLs or mailto). You can set the text displayed for a footer link using a column alias (e.g. `SELECT 'https://example.com/moreinfo'::FOOTER_LINK AS "Click for more information";`).
@@ -620,6 +622,37 @@ SELECT 'https://example.com/moreinfo'::FOOTER_LINK AS "Click for more informatio
 
 -- 9. Auto Reload
 SELECT (INTERVAL '5 minutes')::RELOAD;
+```
+
+#### Custom Date Formatting
+
+Native `DATE` and `TIMESTAMP` columns use browser locale formatting by default. To enforce a deterministic format (and optionally use a different format such as `YYYY-MM-DD` in PDF exports), set `--shaper-date-format` and `--shaper-datetime-format` via `::CSS` (or global custom CSS):
+
+- Supports standard tokens (`YYYY`, `YY`, `MMMM`, `MMM`, `MM`, `M`, `DD`, `D`, `dddd`, `ddd`, `HH`, `H`, `hh`, `h`, `mm`, `m`, `ss`, `s`, `SSS`, `A`, `a`, `[literal]`) and `strftime` specifiers (`%Y`, `%m`, `%d`, `%H`, `%M`, `%S`, etc.) in UTC.
+- If only `--shaper-date-format` is set, `TIMESTAMP` values automatically append `HH:mm:ss` (or `HH:mm` in compact contexts). Set `auto` or `none` to fall back to browser locale formatting.
+- Use `@media print` to override the format for PDF exports, and `getvariable('_shaper_render_mode')` (`'interactive'` vs `'pdf'`) when formatting dates directly inside SQL strings with `strftime`.
+
+```sql
+-- Custom format on screen (e.g. from a JWT variable), ISO YYYY-MM-DD in PDF exports
+SELECT '
+  :root {
+    --shaper-date-format: "' || getvariable('date_format') || '";
+    --shaper-datetime-format: "' || getvariable('date_format') || ' HH:mm";
+  }
+  @media print {
+    :root {
+      --shaper-date-format: "YYYY-MM-DD";
+      --shaper-datetime-format: "YYYY-MM-DD HH:mm:ss";
+    }
+  }
+'::CSS;
+
+-- Conditional SQL string formatting using _shaper_render_mode
+SELECT strftime(
+  created_at,
+  CASE WHEN getvariable('_shaper_render_mode') = 'pdf' THEN '%Y-%m-%d' ELSE '%d.%m.%Y' END
+) AS "Formatted Date"
+FROM events;
 ```
 
 ### Non-SELECT Statements (Metadata & Exploration)
