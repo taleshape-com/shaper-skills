@@ -530,9 +530,14 @@ SELECT 'Download PDF Summary'::DOWNLOAD_PDF, 'd7b1b36b-74b8-4c9f-863a-23efbe9ff5
 ### Layout & Utility Commands
 
 - **`SECTION`**: Groups subsequent cards/tables. Use `SELECT 'Section Title'::SECTION;`.
-  - **Hiding Sections**: If a section query returns no rows (e.g., `WHERE FALSE`), the entire section is hidden.
+  - **Hiding Sections**: If a section query returns no rows (e.g., `WHERE FALSE`), the entire section (including side effects like `CREATE TEMP TABLE`) is hidden and skipped.
   - **Section Subtitles**: Can be paired with `::SUBTITLE` to display explanatory text below the section title (e.g., `SELECT 'My Section'::SECTION, 'This is my section'::SUBTITLE;`).
   - **Section Tooltips**: Can be paired with `::TOOLTIP` to display an info icon with a tooltip next to the section title (e.g., `SELECT 'My Section'::SECTION, 'More info'::TOOLTIP;`).
+- **`TAB`, `TAB_END`**: Organizes multi-view dashboards into tabs where only the active tab's queries and side effects execute.
+  - **Variable binding**: `SELECT 'Overview'::TAB AS view;` binds the tab group to `view` (defaults to `current_tab` if no alias is given). Accessible via `getvariable('<var>')`, synced to URL query params (`?view=Overview`), supports `SET VARIABLE` defaults before the tab group, and respects JWT preset overrides. Two separate tab groups sharing the same variable toggle together.
+  - **Top-level vs. in-page**: A single root-level tab group extending to the end of the dashboard (optionally after a header, global filters, or shared KPI row) renders with full-width top-level styling. Closing early with `SELECT ''::TAB_END;` or nesting inside a top-level tab with a different variable name renders as an in-page segmented tab bar (max 1 level of nesting: top-level + in-page).
+  - **Companion columns & conditional tabs**: Combine with `::LABEL` (display name separate from value), `::HINT` (badge text/count, cast numbers with `::VARCHAR::HINT`), `::TOOLTIP`, and `::CLASS`. Returning 0 rows (`WHERE`) hides the tab conditionally.
+  - **Dynamic multi-row tabs**: A `::TAB` query returning multiple rows generates one tab per row sharing the following body until the next `::TAB` or `::TAB_END`, filtered by `getvariable('<var>')`.
 - **`LABEL`**: Injects headers for cards or filters. Place right before the target card/filter query.
   - **Card/Widget Subtitles**: Can be paired with `::SUBTITLE` to display explanatory text below the card label (e.g., `SELECT 'My Label'::LABEL, 'Explanation for chart'::SUBTITLE;`).
   - **Card/Widget Tooltips**: Can be paired with `::TOOLTIP` to display an info icon next to the card title (e.g., `SELECT 'My Label'::LABEL, 'Metric definition'::TOOLTIP;`).
@@ -543,7 +548,6 @@ SELECT 'Download PDF Summary'::DOWNLOAD_PDF, 'd7b1b36b-74b8-4c9f-863a-23efbe9ff5
   - **Click to pin**: Clicking the icon pins the tooltip open until clicking outside or pressing <kbd>Esc</kbd>.
   - **Keyboard accessibility**: Tab to focus the anchor icon, press <kbd>Enter</kbd> or <kbd>Space</kbd> to toggle open/close, and <kbd>Esc</kbd> to dismiss.
   - **Content formatting**: Supports markdown links (`[text](url)`), bare URLs, and multiline text.
-  - **Custom styling**: Target with CSS classes `.shaper-tooltip-anchor` (trigger icon/button) and `.shaper-tooltip` (popover container).
 - **`LINK`, `LINK_NEWTAB`**: Turns an entire card container into a clickable navigation link by casting a URL string.
   - `::LINK`: Navigates in the same browser tab.
   - `::LINK_NEWTAB`: Opens in a new tab (`target="_blank" rel="noopener noreferrer"`).
@@ -622,6 +626,20 @@ SELECT 'https://example.com/moreinfo'::FOOTER_LINK AS "Click for more informatio
 
 -- 9. Auto Reload
 SELECT (INTERVAL '5 minutes')::RELOAD;
+
+-- 10. Top-Level Tabs with Nested In-Page Tabs, Hints, Tooltips & Dynamic Tabs
+SELECT 'overview'::TAB, 'Overview'::LABEL, '3'::HINT, 'Summary metrics'::TOOLTIP;
+SELECT count(*) AS "Total Sessions" FROM dataset;
+  -- Nested in-page tab group (distinct variable name)
+  SELECT 'Chart'::TAB AS breakdown;
+  SELECT category::XAXIS, count(*)::BARCHART FROM dataset GROUP BY category;
+  SELECT 'Table'::TAB AS breakdown;
+  SELECT category, count(*) AS sessions FROM dataset GROUP BY category;
+  SELECT ''::TAB_END;
+
+-- Dynamic multi-row tabs sharing one body
+SELECT category::TAB, count(*)::VARCHAR::HINT FROM dataset GROUP BY category ORDER BY category;
+SELECT * FROM dataset WHERE category = getvariable('current_tab');
 ```
 
 #### Custom Date Formatting
