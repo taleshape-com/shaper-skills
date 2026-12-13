@@ -38,7 +38,7 @@ Follow these steps sequentially to setup the environment:
      ```
   3. Ensure the JSON is properly formatted and saved.
 
-### 4. Authentication (`shaper login`) & Git Hygiene
+### 4. Authentication (`shaper login`)
 - **Explicit Login Requirement**: Shaper CLI commands do not automatically log in the user. You must run `shaper login` before executing other CLI commands.
 - **Action**: Execute the login command:
   ```bash
@@ -49,11 +49,7 @@ Follow these steps sequentially to setup the environment:
   shaper login --config-file <PATH_TO_CONFIG>
   ```
 - **User Action Required**: Executing `shaper login` prompts the user to open a URL and confirm authentication in their browser. Inform the user that they need to open the URL and approve the authentication request.
-- **Token Storage**: Successful authentication saves an auth token in a local `.shaper-auth` file (located in the same directory as the configuration or command invocation).
-- **Git Hygiene**:
-  - Check if `.shaper-auth` is added to your `.gitignore`.
-  - If `.gitignore` does not exist, create it.
-  - Append `.shaper-auth` to `.gitignore` if it is not already present, ensuring the token is never committed to version control.
+- **Token Storage**: Successful authentication saves a scoped, URL-keyed CLI token in the per-user credential store outside the repository (`~/.config/shaper/credentials.json` on Linux, `~/Library/Application Support/shaper/credentials.json` on macOS; overridable with `--credentials-file` or `SHAPER_CREDENTIALS_FILE`). No token file is stored in the project directory (any legacy `.shaper-auth` file is automatically removed on `shaper login` or `shaper logout`).
 
 ### 5. Git Status Check & Data Pulling
 - **Safety Rule**: To avoid overwriting work, never pull remote changes if there are uncommitted local edits.
