@@ -18,7 +18,10 @@ Use this skill to design, implement, validate, and preview Shaper dashboards. Sh
 ### 2. Context Gathering
 - **Schema Discovery**: Run the command `shaper schema` (or `shaper schema --url <URL>` / `shaper schema --config-file ...`) to inspect the database schema, tables, and column structures available to query.
 - **Style Alignment**: Search the workspace for any existing `*.dashboard.sql` files. Inspect them to understand existing dashboard patterns, styles, common metrics, and tables.
-- **Embedding & Scope Clarification**: Embedding is the most common use case for Shaper dashboards. Always clarify whether the dashboard will be embedded into an application and determine which variables will be preset directly in the JWT token (e.g., `tenant_id`, `organization_id`, `user_id`, `role`, `allowed_tenants`). Embedding variables can be a **single string** or a **list of strings**. When a variable is a list of strings, use a SQL `IN` check (e.g., `WHERE tenant_id IN getvariable('allowed_tenants')`). Ensure that all data queries are designed to restrict what users are allowed to see based on these preset variables. In the preview view, the user is able to set these variables in the sidebar to test out what it looks like when embedded.
+- **Embedding & Scope Clarification**: Embedding is the most common use case for Shaper dashboards. Always clarify whether the dashboard will be embedded into an application and determine which variables will be preset directly in the JWT token (e.g., `tenant_id`, `organization_id`, `user_id`, `role`, `allowed_tenants`). Embedding variables can be a **single string** or a **list of strings**.
+  - **PostgreSQL data sources**: When the data lives in an attached PostgreSQL database, prefer **database-enforced tenant isolation** over filtering in dashboard SQL. Shaper automatically propagates JWT variables to PostgreSQL sessions via `SET LOCAL`, enabling Row-Level Security (RLS) policies or reporting views with `current_setting('shaper.<varname>')` to filter rows. This means dashboard SQL can query PostgreSQL tables/views directly without `WHERE` clauses for tenant filtering — PostgreSQL enforces the isolation. See the [PostgreSQL Tenant Isolation docs](https://taleshape.com/shaper/docs/dashboard-embedding/#postgresql-tenant-isolation).
+  - **Non-PostgreSQL data sources** (DuckDB tables, S3, Google Sheets, etc.): Use `getvariable()` with `WHERE` clauses to filter data. When a variable is a list of strings, use a SQL `IN` check (e.g., `WHERE tenant_id IN getvariable('allowed_tenants')`).
+  - Ensure that all data queries are designed to restrict what users are allowed to see based on these preset variables. In the preview view, the user is able to set these variables in the sidebar to test out what it looks like when embedded.
 
 ### 3. Creating a Dashboard
 - **File Naming**: Create a file named `<Dashboard Name>.dashboard.sql` (e.g., `Active Users.dashboard.sql`).
@@ -66,7 +69,9 @@ Use this skill to design, implement, validate, and preview Shaper dashboards. Sh
 
 Follow these guidelines to build clean, maintainable, and high-performing Shaper dashboards:
 
-- **Embedded Dashboard Security**: Embedding into host applications is the primary use case for Shaper dashboards. When embedding, security and data access control rely on variables preset in the JWT token (e.g. `tenant_id` or `allowed_orgs`). Preset embedding variables can be a **single string** or a **list of strings**. Always access these variables with `getvariable('variable_name')` and apply strict filtering in your base queries or temp tables using `=` for single strings or `IN` for lists of strings (`WHERE col IN getvariable('allowed_orgs')`) to ensure users can only access authorized data.
+- **Embedded Dashboard Security**: Embedding into host applications is the primary use case for Shaper dashboards. When embedding, security and data access control rely on variables preset in the JWT token (e.g. `tenant_id` or `allowed_orgs`). Preset embedding variables can be a **single string** or a **list of strings**.
+  - **PostgreSQL**: Prefer database-enforced isolation. When RLS policies or reporting views with `current_setting()` are configured in PostgreSQL, Shaper propagates JWT variables automatically — no `getvariable()` or `WHERE` clauses needed in dashboard SQL for PostgreSQL tables.
+  - **Other sources**: Access variables with `getvariable('variable_name')` and apply strict filtering in your base queries or temp tables using `=` for single strings or `IN` for lists of strings (`WHERE col IN getvariable('allowed_orgs')`) to ensure users can only access authorized data.
 - **Mandatory Re-Preview After Edits**: Every time you modify or update a dashboard file, always run `shaper validate` followed by `shaper preview` to generate a new preview. Never make changes to a dashboard without generating a fresh preview for the user to review.
 - **Dashboard Title**: Start your dashboard file with a `SECTION` query to establish a clear main header/title for the dashboard (optionally pair with `::SUBTITLE` for an explanatory subtitle).
 - **Top-Heavy Header Controls**: Keep filter components and global download buttons (CSV/XLSX/JSON/PDF) clustered at the top of the file. This groups interactive components into a cohesive header. Only place interactive controls within individual sections on highly complex dashboards.
@@ -101,7 +106,8 @@ GROUP BY category
 ORDER BY category;
 
 -- 3. Caching filtered data for performance & security
--- Note: 'tenant_id' is preset directly in the JWT when embedding
+-- Note: 'tenant_id' is preset directly in the JWT when embedding.
+-- For PostgreSQL sources, prefer RLS or reporting views instead of getvariable() filtering.
 CREATE TEMP TABLE dataset AS (
   SELECT * FROM sessions
     WHERE tenant_id = getvariable('tenant_id')
@@ -437,9 +443,10 @@ Shaper dashboards use variables to dynamically filter data. All variables are ac
 
 #### Variable Sources
 
-1. **JWT Preset Variables (Embedded Dashboards)**: Embedding dashboards into host applications is the primary use case for Shaper dashboards. When embedded, the host application presets variables directly in the JWT payload (e.g. `tenant_id`, `organization_id`, `user_id`, `role`, `allowed_tenants`). These variables are set securely outside the user's control and MUST be used in `WHERE` clauses to strictly scope and restrict the data users are allowed to see. In the preview view, the user is able to set these variables in the sidebar to test out what it looks like when embedded.
-   - **Single String Variable**: When the variable contains a single string value (e.g. `'org_123'`), use standard equality: `WHERE organization_id = getvariable('organization_id')`.
-   - **List of Strings Variable**: When the variable contains a list of strings (e.g. `['tenant_a', 'tenant_b']`), use a SQL `IN` check: `WHERE tenant_id IN getvariable('allowed_tenants')`.
+1. **JWT Preset Variables (Embedded Dashboards)**: Embedding dashboards into host applications is the primary use case for Shaper dashboards. When embedded, the host application presets variables directly in the JWT payload (e.g. `tenant_id`, `organization_id`, `user_id`, `role`, `allowed_tenants`). These variables are set securely outside the user's control and MUST be used to restrict the data users are allowed to see. In the preview view, the user is able to set these variables in the sidebar to test out what it looks like when embedded.
+   - **PostgreSQL with RLS or reporting views**: Shaper automatically propagates JWT variables to PostgreSQL sessions. When RLS policies or reporting views reference `current_setting('shaper.<varname>')`, tenant filtering is enforced by PostgreSQL — no `getvariable()` or `WHERE` clauses needed in dashboard SQL for PostgreSQL tables.
+   - **Single String Variable** (non-PostgreSQL sources): When the variable contains a single string value (e.g. `'org_123'`), use standard equality: `WHERE organization_id = getvariable('organization_id')`.
+   - **List of Strings Variable** (non-PostgreSQL sources): When the variable contains a list of strings (e.g. `['tenant_a', 'tenant_b']`), use a SQL `IN` check: `WHERE tenant_id IN getvariable('allowed_tenants')`.
 2. **Interactive UI Filters**: Components rendered on the dashboard layout (such as `DATEPICKER`, `DROPDOWN`, or `INPUT`) expose variables that end users can manipulate interactively.
 3. **Built-in Variables**: `_shaper_render_mode` is automatically provided by Shaper as a read-only variable (`'interactive'` when viewed on screen; `'pdf'`, `'png'`, `'csv'`, `'json'`, or `'xlsx'` during exports).
 
@@ -456,11 +463,16 @@ Shaper dashboards use variables to dynamically filter data. All variables are ac
 ##### Examples:
 
 ```sql
--- 1. JWT Preset Variable - Single String (Row-Level Security)
+-- 1. PostgreSQL Tenant Isolation (Automatic — no WHERE clause needed)
+-- When PostgreSQL has RLS policies or reporting views using current_setting('shaper.tenant_id'),
+-- Shaper propagates JWT variables automatically. Just query the table/view directly:
+SELECT order_date, amount, status FROM pgdb.reporting.orders ORDER BY order_date;
+
+-- 2. JWT Preset Variable - Single String (non-PostgreSQL sources)
 -- Access single string variable preset directly in the JWT token
 SELECT * FROM orders WHERE tenant_id = getvariable('tenant_id');
 
--- 2. JWT Preset Variable - List of Strings (Multi-Tenant / Scope List Security)
+-- 3. JWT Preset Variable - List of Strings (non-PostgreSQL sources)
 -- Access list of strings preset directly in the JWT token using SQL IN check
 SELECT * FROM orders WHERE organization_id IN getvariable('allowed_orgs');
 
@@ -499,11 +511,18 @@ SELECT category::DROPDOWN_MULTI AS selected_cats, count(*)::HINT FROM items GROU
 SELECT 'Search items...'::INPUT AS search_term;
 -- Usage: WHERE name LIKE '%' || getvariable('search_term') || '%'
 
--- 9. Combining JWT Security & Interactive UI Filters in Cached Dataset
+-- 10. Combining JWT Security & Interactive UI Filters in Cached Dataset (non-PostgreSQL)
 CREATE TEMP TABLE dataset AS (
   SELECT * FROM sessions
   WHERE organization_id IN getvariable('allowed_orgs') -- List of strings in JWT
     AND category IN getvariable('selected_cats')       -- Interactive UI filter
+);
+
+-- 11. Combining PostgreSQL Tenant Isolation & Interactive UI Filters
+-- PostgreSQL RLS handles tenant filtering automatically; only UI filters need getvariable()
+CREATE TEMP TABLE dataset AS (
+  SELECT * FROM pgdb.reporting.orders
+  WHERE category IN getvariable('selected_cats')       -- Interactive UI filter only
 );
 ```
 
