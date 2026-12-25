@@ -30,15 +30,17 @@ Use this skill to design, implement, schedule, and maintain Shaper tasks. Unlike
 ### 3. Task File Creation & Naming
 - **File Naming**: Task files must end with the suffix `.task.sql` (e.g., `sync_orders.task.sql`).
 - **File Location**: Organize tasks within sub-folders. The folder hierarchy is preserved when synced to Shaper.
-- **ID Generation (Mandatory)**: Immediately after creating the task file, run:
-  ```bash
-  shaper ids
-  # Or, if overwriting the instance URL:
-  shaper ids --url <URL>
-  # Or, if using a custom config:
-  shaper ids --config-file <PATH_TO_CONFIG>
-  ```
-  This command automatically inserts/updates a header comment in the format `-- shaperid:<UUID>` at the top of the file. **Do not write, edit, or copy this comment manually.**
+- **Task ID (Mandatory)**: Every task file needs a `-- shaperid:<ID>` header comment at the top of the file.
+  - **Recommended — Auto-generate with `shaper ids`**: Immediately after creating the task file, run:
+    ```bash
+    shaper ids
+    # Or, if overwriting the instance URL:
+    shaper ids --url <URL>
+    # Or, if using a custom config:
+    shaper ids --config-file <PATH_TO_CONFIG>
+    ```
+    This command automatically inserts a unique header comment in the format `-- shaperid:<ID>` at the top of any file missing one. Do not copy an existing `-- shaperid:` comment from another file.
+  - **Alternative — Custom `shaperid`**: Instead of running `shaper ids`, you can manually set a custom value at the top of the file (e.g., `-- shaperid:sync-orders`). When setting a custom `shaperid`, you **must** ensure the value is **globally unique** so it does not collide with any other task or resource. (Custom IDs are especially useful on dashboards when sharing them publicly and wanting a clean, readable URL.)
 
 ### 4. Previews & Validation
 > [!WARNING]

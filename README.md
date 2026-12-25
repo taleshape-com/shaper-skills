@@ -131,7 +131,7 @@ AI agents and developers can utilize the following Shaper CLI commands within th
 | `shaper logout` | Removes stored credentials for the configured Shaper server (or `--url`). |
 | `shaper pull --yes` | Pulls existing dashboards and tasks from the production system into the local directory. |
 | `shaper schema` | Prints the current database schema to explore available tables and columns. |
-| `shaper ids` | Scans all dashboard and task SQL files and injects unique `-- shaperid:<UUID>` header comments. |
+| `shaper ids` | Scans all dashboard and task SQL files and injects unique `-- shaperid:<ID>` header comments where missing. |
 | `shaper validate <path/to/file.dashboard.sql>` | Executes the dashboard SQL locally to check for errors. *(Note: Not supported for task files)* |
 | `shaper preview <path/to/file.dashboard.sql>` | Compiles the dashboard and automatically opens a live preview in the browser. *(Note: Not supported for task files)* |
 

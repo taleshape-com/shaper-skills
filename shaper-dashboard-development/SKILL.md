@@ -26,15 +26,17 @@ Use this skill to design, implement, validate, and preview Shaper dashboards. Sh
 ### 3. Creating a Dashboard
 - **File Naming**: Create a file named `<Dashboard Name>.dashboard.sql` (e.g., `Active Users.dashboard.sql`).
 - **File Organization**: Dashboard files can be organized into sub-folders. The folder hierarchy is preserved when synced to the production system.
-- **ID Generation (Mandatory)**: Immediately after creating the dashboard file (even if it is empty or has a simple skeleton), run:
-  ```bash
-  shaper ids
-  # Or, if overwriting the instance URL:
-  shaper ids --url <URL>
-  # Or, if using a custom config:
-  shaper ids --config-file <PATH_TO_CONFIG>
-  ```
-  This command inserts/updates a header comment in the format `-- shaperid:<UUID>` at the top of the file. **Do not write, edit, or copy this comment manually.**
+- **Dashboard ID (Mandatory)**: Every dashboard file needs a `-- shaperid:<ID>` header comment at the top of the file.
+  - **Recommended — Auto-generate with `shaper ids`**: Immediately after creating the dashboard file (even if it is empty or has a simple skeleton), run:
+    ```bash
+    shaper ids
+    # Or, if overwriting the instance URL:
+    shaper ids --url <URL>
+    # Or, if using a custom config:
+    shaper ids --config-file <PATH_TO_CONFIG>
+    ```
+    This command inserts a unique header comment in the format `-- shaperid:<ID>` at the top of any file missing one. Do not copy an existing `-- shaperid:` comment from another file.
+  - **Alternative — Custom `shaperid`**: Instead of running `shaper ids`, you can manually set a custom value at the top of the file (e.g., `-- shaperid:public-sales-overview`). This is particularly useful when sharing a dashboard publicly and wanting a clean, readable URL. When setting a custom `shaperid`, you **must** ensure the value is **globally unique** so it does not collide with any other dashboard or resource.
 
 ### 4. Validation
 - **Action**: Before presenting a dashboard or after making any changes to a dashboard file, run the validation tool to check for SQL or execution errors:
@@ -531,7 +533,7 @@ CREATE TEMP TABLE dataset AS (
 Render download buttons to trigger data extraction.
 - **`DOWNLOAD_CSV` / `DOWNLOAD_XLSX` / `DOWNLOAD_JSON`**: Creates a download button for tabular data. The string cast defines the filename, and the column alias defines the button label. The next query defines the actual data returned.
 - **`DOWNLOAD_PDF`**: Triggers a PDF download of the dashboard layout.
-  - **`ID`**: Download a *different* dashboard (using its UUID) instead of the current one. Applied filters are matched across dashboards.
+  - **`ID`**: Download a *different* dashboard (using its `shaperid`) instead of the current one. Applied filters are matched across dashboards.
 
 ##### Examples:
 ```sql
