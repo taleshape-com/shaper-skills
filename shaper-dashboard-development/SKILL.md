@@ -533,7 +533,7 @@ CREATE TEMP TABLE dataset AS (
 Render download buttons to trigger data extraction.
 - **`DOWNLOAD_CSV` / `DOWNLOAD_XLSX` / `DOWNLOAD_JSON`**: Creates a download button for tabular data. The string cast defines the filename, and the column alias defines the button label. The next query defines the actual data returned.
 - **`DOWNLOAD_PDF`**: Triggers a PDF download of the dashboard layout.
-  - **`ID`**: Download a *different* dashboard (using its `shaperid`) instead of the current one. Applied filters are matched across dashboards.
+  - **`ID`**: Download a *different* dashboard (using its `shaperid`) instead of the current one. Must be a static string literal (e.g. `'abc123'::ID` or `CAST('abc123' AS ID)`); dynamic values such as `getvariable(...)`, column references, or expressions are not allowed (use `WHERE` clauses or `::TAB` sections with separate static `ID` queries to conditionally offer different target dashboards). Applied filters are matched across dashboards.
 
 ##### Examples:
 ```sql
