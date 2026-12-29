@@ -211,7 +211,7 @@ SELECT http_post('https://api.example.com/v1/webhooks/sync-done', '{"event": "we
 #### Backing up a local single-node DuckDB to S3
 In single-node setups that store data in a local DuckDB file, you can automate daily backups to S3 with a scheduled task:
 ```sql
-SELECT today() + INTERVAL '25h'::SCHEDULE;
+SELECT (today() + INTERVAL '25h')::SCHEDULE;
 
 EXPORT DATABASE 's3://my-backups/shaper-duckdb' (FORMAT parquet, COMPRESSION zstd);
 ```
