@@ -2,7 +2,7 @@
 
 This repository contains agent skills designed to enable AI assistants (such as Claude, Codex, Gemini, etc.) to set up environment configurations and develop interactive dashboards with [Shaper](https://taleshape.com).
 
-Shaper is a dashboarding tool where dashboards are defined as SQL files and run on DuckDB SQL, casting columns to custom types (`::TYPE`) to construct UI elements.
+Shaper is a dashboarding tool where dashboards are defined as SQL files and run on DuckDB SQL, using column-name tags (`AS "#tag"`) to construct UI elements.
 
 ## Install
 
