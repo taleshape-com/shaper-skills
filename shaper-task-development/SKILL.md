@@ -56,6 +56,18 @@ Use this skill to design, implement, schedule, and maintain Shaper tasks. Unlike
 
 ## Task Types and Execution Modes
 
+> [!IMPORTANT]
+> **Syntax Change — Legacy `::SCHEDULE` is Deprecated.**
+> Older Shaper tasks (and older examples you may know) defined schedules using the DuckDB custom type cast `::SCHEDULE` (e.g. `SELECT 'init'::SCHEDULE;` or `SELECT INTERVAL '5 minutes'::SCHEDULE;`). That syntax is **deprecated** (planned for removal in v1.0 and disabled when `--no-type-tag-syntax` is set) and has been replaced by the column-name alias `AS "#schedule"`.
+>
+> **How it translates (Old → New):**
+> - `SELECT 'init'::SCHEDULE;` → `SELECT 'init' AS "#schedule";`
+> - `SELECT INTERVAL '5 minutes'::SCHEDULE;` → `SELECT INTERVAL '5 minutes' AS "#schedule";`
+> - `SELECT (today() + INTERVAL '25h')::SCHEDULE;` → `SELECT today() + INTERVAL '25h' AS "#schedule";` *(no parentheses needed around `+`)*
+> - Legacy `::SCHEDULE_ALL` is deprecated and has no `#schedule.all` replacement.
+>
+> Always use `AS "#schedule"` for new tasks, and **never combine `::SCHEDULE` and `AS "#schedule"` on the same column** (doing so returns an error).
+
 ### Init Tasks (Startup Tasks)
 Init tasks run automatically on system startup to perform initialization routines or build initial views.
 
@@ -67,7 +79,6 @@ To make a task run on startup, include a query returning `'init'` tagged with `#
 ```sql
 SELECT 'init' AS "#schedule";
 ```
-*(Legacy `SELECT 'init'::SCHEDULE;` syntax is still supported alongside `#schedule`, but prefer `#schedule` for new tasks.)*
 
 #### Initialization Rules
 - **Execution Order**: Multiple init-tasks run in alphabetical order. Top-level tasks run before tasks inside sub-folders.

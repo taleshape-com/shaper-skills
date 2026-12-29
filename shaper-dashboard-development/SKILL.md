@@ -5,7 +5,11 @@ description: Build, validate, preview, and organize Shaper dashboards using Duck
 
 # Shaper Dashboard Development Skill
 
-Use this skill to design, implement, validate, and preview Shaper dashboards. Shaper dashboards are defined as SQL files and run on DuckDB SQL, using column-name tags (`AS "#tag.modifier:Name"`) to construct interactive UI elements.
+Use this skill to design, implement, validate, and preview Shaper dashboards. Shaper dashboards are defined as SQL files and run on DuckDB SQL, using **column-name tags** (`AS "#tag.modifier:Name"`) to construct interactive UI elements.
+
+> [!IMPORTANT]
+> **Syntax Change — Do NOT use legacy `::TYPE` casts or `BOXPLOT()` in new dashboards.**
+> Older Shaper versions (and older examples you may know) used DuckDB custom type casts like `::BARCHART`, `::XAXIS`, `::DROPDOWN`, `::LABEL`, `::SECTION`, and the `BOXPLOT()` macro. That syntax is **deprecated** (planned for removal in v1.0) and has been replaced by column-name tags (`AS "#barchart"`, `AS "#xaxis"`, `AS "#dropdown:var"`, `AS "#label"`, `AS "#section"`, and pre-aggregated `#boxplot` structs). Always write new dashboards using `#tag` syntax — see [Migrating from Deprecated `::TYPE` Syntax](#migrating-from-deprecated-type-syntax) below.
 
 ## Workflow
 
@@ -191,7 +195,49 @@ AS "#<tag>[.<modifier>...][:<name>]"
 3. **Display / variable name**: Separate an optional name with `:` (e.g. `AS "#linechart:Price in Dollar"`). Everything after the first `:` (including whitespace) is preserved verbatim. Omit `:` to leave axis/card labels unnamed.
 4. **Controls require a variable name**: Interactive filters (`#dropdown:<var>`, `#dropdown.multi:<var>`, `#datepicker:<var>`, `#datepicker.from:<var>`, `#datepicker.to:<var>`, `#input:<var>`) require `:<var>` after the tag.
 5. **Safe auto-casting**: Numeric types (`INT`, `BIGINT`, `DECIMAL`, `FLOAT`, `DOUBLE`) work directly on numeric tags, native `DATE`/`TIMESTAMP`/`TIMESTAMPTZ` work on axes and datepickers, and scalar values (like `INT` or `UUID`) are automatically stringified on string tags (`#dropdown`, `#category`, `#label`, etc.).
-6. **Legacy syntax compatibility**: Older dashboards may still use deprecated `::TYPE` casts and `BOXPLOT()`. Both syntaxes work side-by-side unless `--no-type-tag-syntax` is set, **but never combine `::TYPE` and `#tag` on the same column** (doing so returns an error). Prefer `#tag` syntax for all new dashboards.
+6. **Never mix syntaxes on the same column**: Combining a legacy `::TYPE` cast (or `BOXPLOT()`) with a `#tag` alias on the same column (e.g. `val::BARCHART AS "#barchart"`) returns an error. Mixing across different columns or queries in the same dashboard is allowed during incremental migration unless `--no-type-tag-syntax` is enabled.
+
+### Migrating from Deprecated `::TYPE` Syntax
+
+Shaper previously used custom DuckDB `UNION` types via `::TYPE` casts (e.g. `SELECT 'Title'::SECTION;`, `SELECT col::XAXIS AS "Day", count()::BARCHART_STACKED;`, `SELECT cat::DROPDOWN_MULTI AS category;`) and a `BOXPLOT()` aggregate macro.
+
+**Why it changed:** Column-name tags (`AS "#tag"`) are pure standard SQL aliases — they avoid creating custom types/macros in the DuckDB catalog (fixing `USE external_db` and enabling `--no-type-tag-syntax`), avoid `::` operator precedence bugs, and support safe automatic type casting in Shaper.
+
+**Deprecation status:** Legacy `::TYPE` casts and `BOXPLOT()` are **deprecated** and planned for removal in v1.0. They continue to work in parallel unless the server runs with `--no-type-tag-syntax`, so you may still see them in existing workspace dashboards. Always use `#tag` syntax for new dashboards and new queries; when editing an existing legacy dashboard, either migrate it to `#tag` syntax or keep each column in a single syntax (never put both `::TYPE` and `AS "#tag"` on the same column).
+
+#### Translation Rules (Old → New)
+1. **Replace `::TYPE` with `AS "#tag"`**: Lowercase the tag name and convert underscore modifiers to dot-modifiers (`::BARCHART_STACKED_PERCENT` → `AS "#barchart.stacked.percent"`).
+2. **Move `AS "Label"` or `AS var_name` after `:`**: `expr::TYPE AS "Name"` becomes `expr AS "#tag:Name"` (preserving spaces after `:` verbatim). For filters/controls (`#dropdown`, `#datepicker`, `#input`), `:<var_name>` is required.
+3. **Remove unnecessary intermediate casts**: Because `#tag` auto-casts safely in Go, casts like `count(*)::VARCHAR::HINT` or `extract(...)::TEXT::DROPDOWN` simplify to `count(*) AS "#hint"` and `extract(...) AS "#dropdown:month"`.
+4. **Replace `BOXPLOT(col)` with a pre-aggregated `STRUCT`**: Return `{min, q1, median, q3, max[, outliers]} AS "#boxplot[:Y-Axis Label]"` using standard DuckDB aggregate functions (`min`, `quantile_cont`, `median`, `max`, `list(...) FILTER (...)`).
+
+#### Quick Translation Table
+
+| Deprecated `::TYPE` Syntax | New `#tag` Syntax |
+|---|---|
+| `expr::XAXIS [AS "Label"]` / `expr::YAXIS [AS "Label"]` | `expr AS "#xaxis[:Label]"` / `expr AS "#yaxis[:Label]"` |
+| `expr::BARCHART` / `::BARCHART_STACKED` / `::BARCHART_PERCENT` | `expr AS "#barchart"` / `"#barchart.stacked"` / `"#barchart.percent"` |
+| `expr::BARCHART_STACKED_PERCENT` (or `_PERCENT_STACKED`) | `expr AS "#barchart.stacked.percent"` (modifier order doesn't matter) |
+| `expr::LINECHART` / `::LINECHART_PERCENT` | `expr AS "#linechart"` / `expr AS "#linechart.percent"` |
+| `expr::BAND_LOWER [AS "L"]` / `::BAND_UPPER [AS "U"]` | `expr AS "#band.lower[:L]"` / `expr AS "#band.upper[:U]"` |
+| `expr::SCATTERPLOT` / `::SCATTERPLOT_PERCENT` | `expr AS "#scatterplot"` / `expr AS "#scatterplot.percent"` |
+| `expr::PIECHART` / `::PIECHART_PERCENT` | `expr AS "#piechart"` / `expr AS "#piechart.percent"` |
+| `expr::DONUTCHART` / `::DONUTCHART_PERCENT` | `expr AS "#donutchart"` / `expr AS "#donutchart.percent"` |
+| `expr::CATEGORY` / `expr::COLOR` *(and `::<CHART>_CATEGORY`/`_COLOR`)* | `expr AS "#category"` / `expr AS "#color"` *(or `"#<chart>.category"`/`".color"`)* |
+| `BOXPLOT(val [, outlier_info := MAP {...}]) [AS "Label"]` | `{'min': ..., 'q1': ..., 'median': ..., 'q3': ..., 'max': ...[, 'outliers': ...]} AS "#boxplot[:Label]"` |
+| `expr::XLINE` / `expr::YLINE` | `expr AS "#xline"` / `expr AS "#yline"` |
+| `expr::GAUGE` / `::GAUGE_PERCENT` / `::RANGE` / `::LABELS` / `::COLORS` | `expr AS "#gauge"` / `"#gauge.percent"` / `"#range"` / `"#labels"` / `"#colors"` |
+| `expr::PERCENT [AS "Name"]` / `::TREND [AS "Name"]` / `::COMPARE [AS "Name"]` | `expr AS "#percent[:Name]"` / `"#trend[:Name]"` / `"#compare[:Name]"` |
+| `expr::TEXT_SMALL` / `::TEXT_MEDIUM` / `::TEXT_LARGE` | `expr AS "#text.small"` / `"#text.medium"` / `"#text.large"` |
+| `expr::DROPDOWN AS var` / `::DROPDOWN_MULTI AS var` | `expr AS "#dropdown:var"` / `expr AS "#dropdown.multi:var"` |
+| `expr::DATEPICKER AS var` / `::DATEPICKER_FROM AS a` / `::DATEPICKER_TO AS b` | `expr AS "#datepicker:var"` / `"#datepicker.from:a"` / `"#datepicker.to:b"` |
+| `expr::INPUT AS var` / `expr::HINT` | `expr AS "#input:var"` / `expr AS "#hint"` |
+| `expr::DOWNLOAD_CSV AS "Btn"` *(same for `_XLSX`, `_JSON`, `_PDF`)* | `expr AS "#download.csv[:Btn]"` *(same for `.xlsx`, `.json`, `.pdf`; omitting `:Btn` defaults to `"Download"`)* |
+| `'dash_id'::ID` | `'dash_id' AS "#id"` *(must still be a static string literal)* |
+| `expr::SECTION` / `::LABEL` / `::SUBTITLE` / `::TOOLTIP` / `::CLASS` | `expr AS "#section"` / `"#label"` / `"#subtitle"` / `"#tooltip"` / `"#class"` |
+| `expr::TAB [AS var]` / `''::TAB_END` | `expr AS "#tab[:var]"` / `'' AS "#tab.end"` |
+| `expr::LINK` / `expr::LINK_NEWTAB` / `''::PLACEHOLDER` | `expr AS "#link"` / `expr AS "#link.newtab"` / `'' AS "#placeholder"` |
+| `expr::HEADER_IMAGE` / `expr::FOOTER_LINK [AS "Text"]` / `expr::CSS` / `expr::RELOAD` | `expr AS "#header.image"` / `"#footer.link[:Text]"` / `"#css"` / `"#reload"` |
 
 ---
 
