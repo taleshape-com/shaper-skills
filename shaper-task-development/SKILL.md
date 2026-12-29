@@ -63,10 +63,11 @@ Init tasks run automatically on system startup to perform initialization routine
 > To configure credentials, secrets, or attach external databases, recommend using an `init.sql` file (executed automatically by Shaper on startup) to keep setup logic right in your Docker image.
 
 #### Syntax
-To make a task run on startup, the first statement must cast the string `'init'` to the `SCHEDULE` type:
+To make a task run on startup, include a query returning `'init'` tagged with `#schedule`:
 ```sql
-SELECT 'init'::SCHEDULE;
+SELECT 'init' AS "#schedule";
 ```
+*(Legacy `SELECT 'init'::SCHEDULE;` syntax is still supported alongside `#schedule`, but prefer `#schedule` for new tasks.)*
 
 #### Initialization Rules
 - **Execution Order**: Multiple init-tasks run in alphabetical order. Top-level tasks run before tasks inside sub-folders.
@@ -77,24 +78,24 @@ SELECT 'init'::SCHEDULE;
 Scheduled tasks run automatically in the background at specified intervals or timestamps.
 
 #### Syntax
-The first SQL statement of the task must define the schedule by returning a single value of the type `SCHEDULE` (cast from an `INTERVAL` or `TIMESTAMP`).
+The first SQL statement of the task defines the schedule by returning a single `INTERVAL` or `TIMESTAMP` tagged with `#schedule`.
 
 #### Examples
 - **Every 5 minutes**:
   ```sql
-  SELECT INTERVAL '5 minutes'::SCHEDULE;
+  SELECT INTERVAL '5 minutes' AS "#schedule";
   ```
 - **Every day at 1:00 AM**:
   ```sql
-  SELECT today() + INTERVAL '25h'::SCHEDULE;
+  SELECT today() + INTERVAL '25h' AS "#schedule";
   ```
 - **Every week on Monday at 1:00 AM**:
   ```sql
-  SELECT date_trunc('week', now()) + INTERVAL '7days 1h'::SCHEDULE;
+  SELECT date_trunc('week', now()) + INTERVAL '7days 1h' AS "#schedule";
   ```
 
 ### Non-Scheduled / Manual Tasks
-- Skip the `::SCHEDULE` statement at the top. The task will only execute when triggered manually via the "Run" button in the Shaper UI.
+- Skip the `#schedule` statement at the top. The task will only execute when triggered manually via the "Run" button in the Shaper UI.
 
 ---
 
@@ -141,7 +142,7 @@ Once attached via `init.sql`, tasks and dashboards can immediately query and wri
 DuckDB core extensions are loaded automatically. Community extensions (such as `http_client`) can be installed and loaded in `init.sql` or within an init task:
 
 ```sql
-SELECT 'init'::SCHEDULE;
+SELECT 'init' AS "#schedule";
 
 -- Install and load the HTTP client community extension
 INSTALL http_client FROM community;
@@ -154,7 +155,7 @@ LOAD http_client;
 Use init tasks to create database views and add explanatory metadata comments for documentation and schema auto-discovery.
 
 ```sql
-SELECT 'init'::SCHEDULE;
+SELECT 'init' AS "#schedule";
 
 -- Create the view
 CREATE OR REPLACE VIEW active_users AS
@@ -179,7 +180,7 @@ Use scheduled tasks to load, transform, and clean up datasets.
 > Avoid storing data in Shaper's internal DuckDB. Store and transform data directly in external storage systems, such as **DuckLake**.
 
 ```sql
-SELECT INTERVAL '1 hour'::SCHEDULE;
+SELECT INTERVAL '1 hour' AS "#schedule";
 
 -- Perform transformations on external system
 INSERT INTO my_ducklake.sales_summaries
@@ -198,7 +199,7 @@ Use scheduled tasks to export files to S3, synchronize data to transactional dat
 
 ```sql
 -- Run every Monday at 1:00 AM
-SELECT date_trunc('week', now()) + INTERVAL '7days 1h'::SCHEDULE;
+SELECT date_trunc('week', now()) + INTERVAL '7days 1h' AS "#schedule";
 
 -- 1. Automate backing up a table to S3
 COPY (SELECT * FROM active_users) TO 's3://my-backups/users/active_users.csv' (FORMAT CSV, HEADER);
