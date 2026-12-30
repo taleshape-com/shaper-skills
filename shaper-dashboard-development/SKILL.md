@@ -678,7 +678,7 @@ SELECT
 - **`#tooltip`**: Adds an informative tooltip icon next to a section title or card label. Supports hover, click-to-pin, keyboard navigation, markdown links, bare URLs, and multiline text.
 - **`#link`, `#link.newtab`**: Turns an entire card container into a clickable navigation link (`#link` same tab, `#link.newtab` opens in a new tab). Can be paired in a `#label` query or selected standalone directly preceding a card.
 - **`#class`**: Adds one or more custom CSS classes (comma-separated) to a section or card.
-- **`#css`**: Injects dashboard-scoped CSS rules (e.g., theme overrides or custom date formats).
+- **`#css`**: Injects dashboard-scoped CSS rules (e.g., theme overrides or custom date formats). Only regular style rules and scopable conditional at-rules (`@media`, `@supports`, `@container`, `@starting-style`) are allowed; document-global at-rules such as `@import`, `@font-face`, `@keyframes`, `@page`, `@property`, and `@layer` are stripped. To load custom external fonts (via `@import` or `@font-face`), define them in global custom CSS (`--css` / `--css-file`) or the embedding host page, then select them per dashboard using `--shaper-font` / `--shaper-display-font`.
 - **`#placeholder`**: Injects blank spaces in the grid layout to align cards vertically.
 - **`#header.image`**: Sets dashboard logo (URL or base64 data URL) displayed on screens and every page of PDFs.
 - **`#footer.link[:<Text>]`**: Displays a footer link on screens and PDFs (URLs or mailto). Set link text after `:` (e.g. `SELECT 'https://example.com/moreinfo' AS "#footer.link:Click for more information";`).
