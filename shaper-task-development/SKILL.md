@@ -70,6 +70,7 @@ SELECT 'init'::SCHEDULE;
 
 #### Initialization Rules
 - **Execution Order**: Multiple init-tasks run in alphabetical order. Top-level tasks run before tasks inside sub-folders.
+- **Idempotency (Important)**: Always write `init.sql` and `init` tasks idempotently (`CREATE OR REPLACE VIEW`, `CREATE OR REPLACE MACRO`, `CREATE OR REPLACE SECRET`, `CREATE TABLE IF NOT EXISTS`, `ATTACH IF NOT EXISTS`). They execute on every restart and across every node in multi-node deployments (including when multiple nodes share a remote DuckDB such as MotherDuck or Quack, and when an `init` task is updated live).
 
 ---
 
@@ -119,7 +120,7 @@ CREATE OR REPLACE SECRET pg_secret (
 );
 
 -- Attach the database
-ATTACH '' AS my_postgres (TYPE POSTGRES, SECRET pg_secret, READ_ONLY);
+ATTACH IF NOT EXISTS '' AS my_postgres (TYPE POSTGRES, SECRET pg_secret, READ_ONLY);
 ```
 
 #### DuckLake Attachment Example (in `init.sql`)
@@ -130,7 +131,7 @@ CREATE OR REPLACE SECRET dl_secret (
   METADATA_PATH 'ducklake:postgres:dbname=${LAKE_DB} host=${LAKE_HOST} user=${LAKE_USER} password=${LAKE_PASSWORD}'
 );
 
-ATTACH 'ducklake:dl_secret' AS my_ducklake;
+ATTACH IF NOT EXISTS 'ducklake:dl_secret' AS my_ducklake;
 ```
 
 Once attached via `init.sql`, tasks and dashboards can immediately query and write to `my_postgres` or `my_ducklake`.
@@ -176,7 +177,7 @@ COMMENT ON COLUMN active_users.email IS 'User primary email address';
 ### 4. Data Loading, Transformation, and Cleanup
 Use scheduled tasks to load, transform, and clean up datasets.
 > [!TIP]
-> Avoid storing data in Shaper's internal DuckDB. Store and transform data directly in external storage systems, such as **DuckLake**.
+> Avoid storing data in Shaper's internal DuckDB. Store and transform data directly in external storage systems, such as **DuckLake**, Postgres, S3, or MotherDuck. In multi-node Postgres deployments (`--postgres`), non-`init` tasks cannot write to local DuckDB and must target an attached remote database (or `TEMP` tables).
 
 ```sql
 SELECT INTERVAL '1 hour'::SCHEDULE;
@@ -205,4 +206,12 @@ COPY (SELECT * FROM active_users) TO 's3://my-backups/users/active_users.csv' (F
 
 -- 2. Call external webhook notifying completion
 SELECT http_post('https://api.example.com/v1/webhooks/sync-done', '{"event": "weekly_sync_completed"}');
+```
+
+#### Backing up a local single-node DuckDB to S3
+In single-node setups that store data in a local DuckDB file, you can automate daily backups to S3 with a scheduled task:
+```sql
+SELECT (today() + INTERVAL '25h')::SCHEDULE;
+
+EXPORT DATABASE 's3://my-backups/shaper-duckdb' (FORMAT parquet, COMPRESSION zstd);
 ```
